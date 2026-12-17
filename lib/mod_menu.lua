@@ -1,9 +1,10 @@
 -- SYSTEM > MODS > HOUSEHOLDER: a small panel for the fx mod effect (lib/mod.lua).
 -- E2 picks a control, E3 changes it, K2 goes back. (E1 belongs to the system menu.) It edits the
--- real fx_householder_* params, so PSETs and PMAP stay in step. It's static: the menu redraws
--- only on input, and the effect has no polls to animate from.
+-- real fx_householder_* params, so PSETs and PMAP stay in step. It's still: the menu redraws only on
+-- input, and the effect has no polls to animate from. The room is drawn like the script's.
 
 local mods = require 'core/mods'
+local HH = require(mods.this_name .. '/lib/householder_engine') -- the folder name, as lib/mod.lua
 
 -- what the effect's controls are called on the panel, in E2 order. The six knobs, then the
 -- three toggles; the slot first.
@@ -22,7 +23,16 @@ local ITEMS = {
 }
 local MIX = 6
 local KNOB_Y = 57
-local VX, VY, ROOM_T, ROOM_B = 64, 26, 12, 38
+local VX, VY, ROOM_L, ROOM_R, ROOM_T, ROOM_B = 64, 25, 14, 114, 12, 38
+local DEPTH_K, FAN = 9, 40                  -- as the script's screen (its FAN is 50 on a wider room)
+local LOG_SPAN = math.log(0.3 / 0.0015)     -- depth: 1.5 ms at the listener, 300 ms the farthest
+-- fixed cork stipple (a small LCG, so it doesn't change between redraws): depth, across, surface
+local GRAIN = {}
+do
+  local seed = 7
+  local function rnd() seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648 end
+  for i = 1, 60 do GRAIN[i] = { rnd(), rnd(), ({ 1, 1, 2, 2, 3, 4 })[math.floor(rnd() * 6) + 1] } end
+end
 
 local function circle(x, y, r)
   -- cairo joins the pen's last position to the arc: start the pen on the circle
@@ -60,21 +70,89 @@ return function(unavailable)
     end
   end
 
-  -- a still room between the header and the value: the back wall is as far as SIZE
+  -- a still room between the header and the value, drawn like the script's: one wall per line
+  -- (SIZE sets how far, RATIO fans lines 2 and 3 out), DECAY as a trail of echoes (and doubled walls
+  -- once it sings), TONE as the surfaces
+  local function plane(p, dx)
+    local s = 1 / (1 + DEPTH_K * p)
+    return VX + dx + (ROOM_L - VX) * s, VY + (ROOM_T - VY) * s, VX + dx + (ROOM_R - VX) * s, VY + (ROOM_B - VY) * s
+  end
+  local function rect_path(x0, y0, x1, y1)
+    screen.move(x0, y0); screen.line(x1, y0); screen.line(x1, y1); screen.line(x0, y1); screen.close()
+  end
+
   local function draw_room()
     local on = params:get('fx_householder_slot') ~= 1
-    local s = 1 / (1 + 6 * raw('fx_householder_size'))
-    local x0, x1 = VX - 50 * s, VX + 50 * s
-    local y0, y1 = VY - (VY - ROOM_T) * s, VY + (ROOM_B - VY) * s
+    local d = HH.delays(params:get('fx_householder_size') / 1000, params:get('fx_householder_ratio'))
+    local depths = {}
+    for i = 1, 3 do depths[i] = util.clamp(math.log(d[i] / 0.0015) / LOG_SPAN, 0, 1) end
+    local dx = { 0, (depths[2] - depths[1]) * -FAN, (depths[3] - depths[1]) * FAN }
+    local far = 1
+    for i = 2, 3 do if depths[i] > depths[far] then far = i end end
+    local deep, ddx = depths[far], dx[far]
+    local bx0, by0, bx1, by1 = plane(deep, ddx)
+    local decay, tone = params:get('fx_householder_decay'), params:get('fx_householder_tone')
+    local ring, sing = util.clamp(decay / 0.8, 0, 1), util.clamp((decay - 0.8) / 0.2, 0, 1)
+
     screen.level(on and 3 or 1)
-    screen.move(14, ROOM_T); screen.line(x0, y0)
-    screen.move(114, ROOM_T); screen.line(x1, y0)
-    screen.move(114, ROOM_B); screen.line(x1, y1)
-    screen.move(14, ROOM_B); screen.line(x0, y1)
+    screen.move(ROOM_L, ROOM_T); screen.line(bx0, by0)
+    screen.move(ROOM_R, ROOM_T); screen.line(bx1, by0)
+    screen.move(ROOM_R, ROOM_B); screen.line(bx1, by1)
+    screen.move(ROOM_L, ROOM_B); screen.line(bx0, by1)
     screen.stroke()
-    screen.level(on and 10 or 3)
-    screen.rect(x0, y0, x1 - x0, y1 - y0)
-    screen.stroke()
+
+    -- TONE: tile seams on floor and ceiling, or cork on every surface, or bare around noon
+    if deep > 0.02 then
+      screen.level(1)
+      if tone > 0.55 then
+        local n = 1 + math.floor((tone - 0.55) / 0.45 * 4 + 0.5)
+        for i = 1, n do
+          local u = i / (n + 1)
+          local fx = ROOM_L + (ROOM_R - ROOM_L) * u
+          screen.move(fx, ROOM_B); screen.line(bx0 + (bx1 - bx0) * u, by1)
+          screen.move(fx, ROOM_T); screen.line(bx0 + (bx1 - bx0) * u, by0)
+        end
+        screen.stroke()
+      elseif tone < 0.45 then
+        local sd = 1 / (1 + DEPTH_K * deep)
+        for i = 1, math.floor((0.45 - tone) / 0.45 * #GRAIN) do
+          local g = GRAIN[i]
+          local q = (1 / (1 - g[1] * (1 - sd)) - 1) / DEPTH_K
+          local x0, y0, x1, y1 = plane(q, ddx * q / deep)
+          local x, y
+          if g[3] == 1 then x, y = x0 + (x1 - x0) * g[2], y1
+          elseif g[3] == 2 then x, y = x0 + (x1 - x0) * g[2], y0
+          elseif g[3] == 3 then x, y = x0, y0 + (y1 - y0) * g[2]
+          else x, y = x1, y0 + (y1 - y0) * g[2] end
+          screen.pixel(math.floor(x), math.floor(y))
+        end
+        screen.fill()
+      end
+    end
+
+    -- DECAY: echoes between the listener and the far wall, more and longer-lived as it rises
+    -- (none at 0: a single reflection is just the walls)
+    local echoes = math.floor(ring * 5 + 0.5)
+    for k = 1, echoes do
+      local f = k / (echoes + 1)
+      screen.level(on and util.clamp(math.floor(1 + f * (2 + tone * 3)), 1, 15) or 1)
+      rect_path(plane(deep * f, ddx * f))
+      screen.stroke()
+    end
+
+    -- the three walls, far to near; doubled (a hum) when it sings
+    local order = { 1, 2, 3 }
+    table.sort(order, function(a, c) return depths[a] > depths[c] end)
+    for _, i in ipairs(order) do
+      if sing > 0 then
+        screen.level(on and util.clamp(math.floor(2 + sing * 4), 1, 15) or 1)
+        rect_path(plane(depths[i], dx[i] + 1 + math.floor(sing)))
+        screen.stroke()
+      end
+      screen.level(on and (i == 1 and 10 or 7) or 3)
+      rect_path(plane(depths[i], dx[i]))
+      screen.stroke()
+    end
   end
 
   local function draw_knobs()

@@ -91,7 +91,10 @@ The same as shallows' (read `../shallows/AGENTS.md`, "fx mod effect", for the re
   `depth_i`, `modtype_i`, `hicut_i`, `input_i`, `field_i`, under the v1 param IDs (`param_id`).
   `rackField` converts them.
 - **SYSTEM > MODS page:** E2 picks from SLOT, SIZE, RATIO, DECAY, TONE, MIX, VOLUME, MOD DEPTH, MOD TYPE
-  and HI CUT. E3 changes, K2 goes back, and K3 does nothing. A static room whose depth follows SIZE.
+  and HI CUT. E3 changes, K2 goes back, and K3 does nothing. A still room (it redraws only on input, no
+  polls) drawn like the script's: walls from `HH.delays` with the RATIO fan (FAN 40), TONE surfaces
+  (seams, or a fixed LCG cork stipple), DECAY as 0..5 static echo frames, walls doubled when it sings.
+  Previews `menu_tile`, `menu_cork`. Keep it in step with the script's screen.
 
 ## Params (stable IDs: keep them for PSET/PMAP compatibility)
 
@@ -168,7 +171,7 @@ FX_RACK=../fx-vehka-v2 test/run_tests.sh [path/to/norns-checkout] [tag]   # defa
    animation frames with valid screen levels and no NaNs; the monitor muted and restored; the session
    round-trips with bypass forced off.
 3. `frame.lua` + `raster.py` render previews (`play`, `hero`, `room`, `ratio_cw`, `ratio_ccw`, `tiny`,
-   `tile`, `cork`, `dry_room`, `bounce`, `sing`, `toggles`, `bypass`). `hero` is the README picture (`householder.png`, 640×320).
+   `tile`, `cork`, `dry_room`, `bounce`, `sing`, `toggles`, `bypass`). The README picture (`householder.png`) is a screenshot the user took on the device: don't overwrite it with `hero`.
 4. Engine: compiles with a stub `CroneEngine`, then NRT-renders `render.scd` (a noise burst at 0.1 s into
    both inputs, then a pulsed 440 Hz tone into the left only from 4 s; optional bypass at 7 s) 13 times.
    `check_renders.py` asserts: DECAY 0 is one reflection; the tail grows with DECAY and SIZE; DECAY 1 sings

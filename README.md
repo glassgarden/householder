@@ -91,7 +91,7 @@ householder is also an effect for the [fx mod](https://splines.cc/guides/fx/), s
    - **insert**: processes the script's whole output. **dry/wet** appears and works like MIX.
    - **send a** / **send b**: processes only what the script sends to that bus. The return is added to the dry sound, so it's a classic reverb send.
 
-For quick access, open **SYSTEM > MODS > HOUSEHOLDER** (K3 on the mod's name) while a script runs. **E2** picks a control (SLOT, SIZE, RATIO, DECAY, TONE, MIX, VOLUME, MOD DEPTH, MOD TYPE, HI CUT), **E3** changes it, and **K2** goes back. It edits the same params as the PARAMS group, so PSETs and MIDI mapping still work.
+For quick access, open **SYSTEM > MODS > HOUSEHOLDER** (K3 on the mod's name) while a script runs. **E2** picks a control (SLOT, SIZE, RATIO, DECAY, TONE, MIX, VOLUME, MOD DEPTH, MOD TYPE, HI CUT), **E3** changes it, and **K2** goes back. It edits the same params as the PARAMS group, so PSETs and MIDI mapping still work. The page shows a still version of the script's room: the walls follow SIZE and RATIO, the surfaces follow TONE, and DECAY draws a trail of echoes (with the walls doubled once it sings).
 
 The group has everything but MIX and bypass: the slot's dry/wet and _none_ do those jobs.
 
