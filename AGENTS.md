@@ -1,0 +1,167 @@
+# AGENTS.md: householder
+
+A norns script with a custom SuperCollider engine: a **bucket brigade reverb**, after the signal
+flow of the Fairfield Circuitry _Placeholder_ pedal. It's a three-line feedback delay network whose
+matrix cancels each line's feedback to itself (Householder style), doubled for stereo. The screen
+is an animated perspective "room". The same folder is also an fx mod effect.
+
+The name is deliberately not "Placeholder": it's an homage, not the product. Keep Fairfield's name
+only in the README credit. This is the sibling of `../shallows` (same structure, same conventions);
+when in doubt, do what shallows does.
+
+## Status (2026-12-17)
+
+- v1.0.0, written in one session. **Not yet run on hardware.** The user runs a norns shield
+  (stable firmware) with vehka/fx (the rack).
+- Verified offline: the engine compiles, NRT renders pass `check_renders.py`, the Lua harness
+  passes, the fx mod harnesses pass (fork, original, rack), and the screen previews render cleanly.
+- **Unmeasured:** CPU on the Pi. It's six `DelayC` lines plus filters (roughly twice shallows'
+  delay count), so it should be light, but check `norns.audio` CPU or xruns on the device.
+  Also unknown: whether the ranges feel right by ear.
+- Possible next steps, to do only if asked: tune DECAY/TONE/SIZE curves from the user's listening
+  notes; crow inputs for the pedal's D (decay CV) and S (size CV, "flips delay lengths") jacks; an
+  INSERT (fx loop on the main feedback path) via the fx mod; grid/arc.
+
+## Files
+
+```
+householder.lua              entry: UI, enc/key, polls, animation clock, cleanup
+lib/householder_engine.lua   params (specs, formatters, actions → engine commands), panel/switch tables,
+                             delays() (Lua copy of the line lengths), monitor helpers
+lib/Engine_Householder.sc    Engine_Householder : CroneEngine; *room (the shared DSP); *delays; SynthDef
+                             \householder_room; commands + polls
+lib/FxHouseholder.sc         the room as an fx mod effect (SynthDef \fxHouseholder), duck-typed: see "fx mod effect"
+lib/mod.lua                  the fx mod effect's Lua side: the "fx householder" param group in every script
+lib/mod_menu.lua             SYSTEM > MODS > HOUSEHOLDER page for the effect (static panel)
+README.md                    user docs (controls, params, install)
+test/run_tests.sh            offline test suite (see Testing)
+```
+
+Install on the device: copy the folder to `dust/code/householder/`. **SYSTEM > RESTART** is needed only
+when a `.sc` file changes; Lua-only changes need just a script reload.
+
+## Source of truth for the design
+
+The pedal's spec sheet: <https://cdn.shopify.com/s/files/1/0234/8231/files/EB_Specifications.pdf>
+(`pdftotext -layout`; page 3 is the block diagram, so render it with `pdftoppm` to read it).
+The diagram: three parallel BBD lines, each with its own feedback VCA (out of phase), plus a
+fourth path where the sum of the three outputs goes through the TONE tilt and is fed back to all
+three (in phase). All four VCAs share one gain (DECAY). Net effect: each line is fed only by the
+other two, a g·(J − I) matrix, but the tilt sits only on the shared path, so the cancellation is
+never exact. The wet output is the tilt output → HI CUT → MIX. The mapping:
+
+| Pedal                                                                       | Here                                                                                                                         |
+| --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Three BBDs (V3205, 4096 stages), clocked by a microcontroller              | `DelayC` (max 0.35 s) between a 13 kHz anti-alias LPF and a recovery LPF tracking the clock: `(1024 / dt) · 0.7`, clipped 2–13 kHz |
+| SIZE: reference delay; RATIO scales lines 2/3 (equal at noon)               | `*delays`: `r = 2^((ratio − 0.5)·3)`; lines = `[size, size·r^0.618, size·r]`, clipped 1.5–300 ms. **Lua mirrors this in `Householder.delays`** (screen): keep in step |
+| Feedback: own path −g, shared path +g·tilt(sum)                             | `x_i = in + g·(shared − y_i)`, via `LocalIn`/`LocalOut`; each line is delayed `dt − ControlDur` so the loop time is the line's length |
+| DECAY: single reflection → self-oscillation, onset at 2–3 o'clock           | `g = IEnvGen` curve 0 / .2 / .4 / .45 / .48 / .5 / .65 at knob 0 / .25 / .5 / .65 / .75 / .8 / 1. The common-mode loop gain is 2g, so g = 0.5 (knob 0.8) is the edge |
+| Self-oscillation sings notes; overridden by strong input                    | `(x·0.7).tanh / 0.7` at each line input (BBD headroom): the loop saturates, and a loud input compresses it                   |
+| TONE: tilt around 500 Hz, in the wet and main feedback paths                | `OnePole` LP at 500 Hz + (x − LP) HP. Flat at noon; each end **cuts** the far side by up to 4.5 dB and **never boosts** (see lesson 1). The wet gets makeup gain `2^(|tilt|·0.375)` |
+| MOD DEPTH none/slight/more; TYPE cyclical/both/random; each line its own   | relative depth 0 / 0.6% / 2.5% of each line; `SinOsc.kr` and `LFNoise2.kr` per line at distinct rates; weights 1/0, .7/.7, 0/1 |
+| HI CUT toggle: open 8k / slight 4k / more 2k, first order                   | `OnePole` on the wet output only                                                                                             |
+| No companding: noisy                                                        | `PinkNoise` inside each line (in the loop, so it builds with DECAY); `noise` param                                           |
+| PAD jumper                                                                  | "input stage" option: −6 / 0 / +6 dB into a `tanh` soft clip                                                                 |
+| MIX, VOLUME (unity at noon, plenty of output)                               | equal-power cos/sin crossfade; volume in dB on the Lua side, linear amp on the engine                                        |
+| (extra) stereo                                                              | **Two networks**, A (L) and B (R). B's lines are `width · 30%` longer, with their own modulators. The shared paths cross-feed 25% (`shared_A = 0.75·tilt(ΣA) + 0.25·tilt(ΣB)`), so the total loop gain is unchanged and one side blooms into the other. `field` (option order is PSET-stable, append only): 0 mono = L+R in, output folded to mono, no width or cross-feed; 1 stereo (default); 2 mono > stereo = L+R into both rooms |
+| (extra)                                                                     | wet soft ceiling `(wet·0.4).tanh`: linear at playing levels, keeps singing under full scale (peak ≈ 0.9)                     |
+| (extra)                                                                     | `bypass` (20 ms lag): the input stops feeding the room and the dry passes. `trails` 1 lets the tail ring on (and singing keeps singing); 0 mutes the wet too |
+| (extra)                                                                     | fx mod sends `send_a`/`send_b` exactly as shallows: `~sendA`/`~sendB` read once in `alloc`, an owned silent `sinkBus` if nil |
+| CV D (decay), CV S (size, "flips delay lengths"), INSERT loop               | not implemented (norns has no CV in; see next steps)                                                                         |
+
+Engine polls (Lua polls them at 30 Hz): `hh_line1..3` (each line's level, the mean of the L and R rooms),
+`hh_wet` (wet output level).
+
+## fx mod effect
+
+The same as shallows' (read `../shallows/AGENTS.md`, "fx mod effect", for the reasoning). The differences:
+
+- `Engine_Householder.room(rawL, rawR, mix, bypass, trails, ctl)` is the shared DSP;
+  `\fxHouseholder` passes `1, 0, 1`. Change the sound there, once.
+- **One `LocalIn` per SynthDef.** `room` uses `LocalIn`/`LocalOut`, so it can appear only once in a def.
+  The rack builds one def per unit, so it's fine; never call `room` twice in one SynthDef.
+- OSC: `/fx_householder/slot`, `/fx_householder/set`. Engine-unit values: volume linear, size in s,
+  hicut in Hz, input in dB, depth/modtype/field as 0-based ints. There are no triggers.
+- Param IDs (stable): `fx_householder` (group, 14), `fx_householder_slot`, `_slot_drywet`, `_size`,
+  `_ratio`, `_decay`, `_tone`, `_volume`, `_depth`, `_modtype`, `_hicut`, `_input`, `_noise`, `_field`, `_width`.
+- **vehka/fx rack:** `FxUnit.register(\householder, ..., (title: "householder", tail: 8))`. The rack
+  sends raw values, so the unit keys are `size_ms`, `volume_db`, and option indexes (1-based)
+  `depth_i`, `modtype_i`, `hicut_i`, `input_i`, `field_i`, under the v1 param IDs (`param_id`).
+  `rackField` converts them.
+- **SYSTEM > MODS page:** E2 picks from SLOT, SIZE, RATIO, DECAY, TONE, MIX, VOLUME, MOD DEPTH, MOD TYPE
+  and HI CUT. E3 changes, K2 goes back, and K3 does nothing. A static room whose depth follows SIZE.
+
+## Params (stable IDs: keep them for PSET/PMAP compatibility)
+
+Panel: `householder_size` (ms), `householder_ratio`, `householder_decay`, `householder_tone`,
+`householder_mix`, `householder_volume`, `householder_depth`, `householder_modtype`, `householder_hicut`.
+INSIDE: `householder_input`, `householder_noise`, `householder_field`, `householder_width`,
+`householder_trails`, `householder_monitor`, `householder_bypass`.
+FX SENDS (only if `require('core/mods').is_loaded('fx')`): `householder_send_a`, `householder_send_b`.
+Separators: `householder_panel`, `householder_inside`, `householder_fx`.
+Option orders are PSET-stable (append only): depth none/slight/more, modtype cyclical/both/random,
+hicut open/slight/more, input pad/normal/boost, field mono/stereo/mono > stereo, trails off/on.
+Startup policy: the same session autosave as shallows (`norns.state.data .. 'session.pset'`, written in
+`cleanup()` after a complete init, read silently in `init()`, bypass forced off, then one `params:bang()`).
+
+## UI
+
+- E1 pages through the pairs (SIZE·RATIO / DECAY·TONE / MIX·VOLUME); E2/E3 edit the lit pair.
+  The values show for 2.5 s after a turn or page change, over a black box at the top left; the
+  rest of the time the room is unobstructed.
+- K2 toggles bypass ("out of it"). Hold K3: E1/E2/E3 set mod depth / mod type / hi cut, with an overlay.
+- Screen: a one-point perspective room (vanishing point 64,24; floor edge y 50; plane at depth p is
+  scaled by 1 / (1 + 9p)). Depth p of a line = log(d / 1.5 ms) / log(300 / 1.5). One wall per line,
+  sorted far to near, lit by `glow` (the line poll, instant rise, ×0.88 per frame fall); the walls sway
+  by mod depth/type (Lua-side, not polled). Room edges run from the screen corners to the farthest wall.
+  Wavefronts: a ring of wet levels; front k shows the **rise** of the level k·3 frames ago, so a hit is
+  one bright frame travelling in and a steady tail draws nothing. The back wall's texture follows TONE:
+  tile grid above 0.6, cork stipple below 0.4. A chair at the front (the listener). Three toggle
+  glyphs at the top right, positioned like the pedal's levers. Knob strip as in shallows.
+  User-rejected designs: none yet. (A first version drew every wavefront at its level; it read as a
+  static tunnel, so it was replaced with the rise-only fronts before the user saw it.)
+- Rendering: a `clock.run` loop at 30 fps calls `tick()` and then the global `redraw()`.
+
+## Lessons learned (don't regress these)
+
+1. **No gain above unity in the loop.** The first TONE was a symmetric ±6 dB tilt (then ±3.6, then
+   +1.5/−6). Any boost on the shared path pushed the room into singing at moderate DECAY (0.6), because the
+   lows barely lose energy in the loop. TONE now only cuts, with makeup on the wet. `check_renders.py`
+   checks that both tone extremes still decay at DECAY 0.6.
+2. **Stereo needs two networks.** With RATIO at noon all three lines are identical, so spreading the lines
+   across L/R gave correlation 0.99. Two rooms with offset lengths and independent modulation give
+   −0.4..0.5. Mono field sets width and cross-feed to 0 and folds the output.
+3. Everything from shallows applies: the system input monitor (mute it with `audio.level_monitor(0)` from
+   the param action, restore it in `cleanup()`); start the pen on a circle before `screen.circle`; never
+   ship a `.sc` stub here (the test stub is `.sc.stub`); never name an optional class in a `.sc`
+   (`\FxUnit.asClass`, `\FxSetup.asClass`); no engine commands from `cleanup()`.
+4. **Test shell:** the user's interactive shell is zsh, where `set -- $var` doesn't word-split. Run render
+   loops through bash (`run_tests.sh` does). That's why the first DECAY sweep looked like DECAY did nothing.
+
+## Testing
+
+```bash
+FX_RACK=../fx-vehka-v2 test/run_tests.sh [path/to/norns-checkout] [tag]   # defaults: ../norns, v2.9.4
+```
+
+1. `luac -p`.
+2. `harness.lua` against the real norns `paramset`/`controlspec` from the tag: every engine command is
+   banged with the right units and defaults; the Lua `delays` matches the engine's shape; full encoder sweeps
+   on every page; K3+E1/E2/E3 toggles; bypass; field/trails; formatters (`equal`, `flat`, `sings`); 600
+   animation frames with valid screen levels and no NaNs; the monitor muted and restored; the session
+   round-trips with bypass forced off.
+3. `frame.lua` + `raster.py` render previews (`play`, `hero`, `room`, `ratio_cw`, `ratio_ccw`, `tiny`,
+   `tile`, `cork`, `toggles`, `bypass`). `hero` is the README picture (`householder.png`, 640×320).
+4. Engine: compiles with a stub `CroneEngine`, then NRT-renders `render.scd` (a noise burst at 0.1 s into
+   both inputs, then a pulsed 440 Hz tone into the left only from 4 s; optional bypass at 7 s) 11 times.
+   `check_renders.py` asserts: DECAY 0 is one reflection; the tail grows with DECAY and SIZE; DECAY 1 sings
+   on its own with a peak under 1.0; the TONE extremes don't sing at 0.6; stereo blooms a left-only tone
+   into the right; mono is identical on both sides; mono > stereo is wide (corr < 0.8) and centred; bypass
+   with trails off is exactly the dry.
+5. fx mod (`FX_CHECKOUT`, default `../fx`, with remote `upstream` = sixolet/fx): `mod_harness.lua` plus
+   `fx.scd`, as in shallows. Rack (`FX_RACK`): `mod_rack_harness.lua` plus `fx_rack.scd`. Volume_db −6 at
+   2 s should roughly halve the RMS measured from 3 s (the reverb tail spills before that).
+
+Environment notes: local `lua` is 5.5 (the harness shims `math.pow`); Python deps go through
+`uv run --with ...`; the norns checkout `../norns` is on a 3.x branch, read stable code with
+`git show v2.9.4:<path>`. The project isn't a git repo yet; commit only when asked.
