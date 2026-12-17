@@ -130,6 +130,28 @@ return function(unavailable)
       end
     end
 
+    -- the back wall, as the script's: a tile grid when bright, cork when dark
+    local w, h = bx1 - bx0, by1 - by0
+    if w >= 6 and h >= 4 then
+      screen.level(2)
+      if tone > 0.6 then
+        local n = 2 + math.floor((tone - 0.6) * 10)
+        for i = 1, n do
+          local x = math.floor(bx0 + w * i / (n + 1)) + 0.5
+          screen.move(x, by0 + 1); screen.line(x, by1 - 1)
+          local y = math.floor(by0 + h * i / (n + 1)) + 0.5
+          screen.move(bx0 + 1, y); screen.line(bx1 - 1, y)
+        end
+        screen.stroke()
+      elseif tone < 0.4 then
+        for i = 1, math.floor((0.4 - tone) / 0.4 * #GRAIN) do
+          local g = GRAIN[i]
+          screen.pixel(math.floor(bx0 + 1 + g[1] * (w - 2)), math.floor(by0 + 1 + g[2] * (h - 2)))
+        end
+        screen.fill()
+      end
+    end
+
     -- DECAY: echoes between the listener and the far wall, more and longer-lived as it rises
     -- (none at 0: a single reflection is just the walls)
     local echoes = math.floor(ring * 5 + 0.5)
@@ -153,6 +175,15 @@ return function(unavailable)
       rect_path(plane(depths[i], dx[i]))
       screen.stroke()
     end
+
+    -- the chair at the front: the listener
+    local x, y = VX, ROOM_B - 3
+    screen.level(on and 5 or 2)
+    screen.move(x - 3, y + 0.5); screen.line(x + 2, y + 0.5)
+    screen.move(x - 2.5, y); screen.line(x - 2.5, y + 3)
+    screen.move(x + 1.5, y); screen.line(x + 1.5, y + 3)
+    screen.move(x + 1.5, y); screen.line(x + 1.5, y - 5)
+    screen.stroke()
   end
 
   local function draw_knobs()
