@@ -1,8 +1,8 @@
 // usage: sclang -l lang.yaml fx_rack.scd <outdir>
 // FxHouseholder against the vehka/fx rack (v2 branch) compiled beside it: householder must be a native
 // FxUnit (not a v1 legacy plugin), and its def must run in the rack's wrapper. NRT-renders a
-// 440 Hz pulsed tone through it in place on bus 0, full wet, to <outdir>/fx_rack.wav; at 2 s
-// volume_db drops to -6 (RMS should halve).
+// 440 Hz pulsed tone through it in place on bus 0, full wet, to <outdir>/fx_rack.wav; at 4 s,
+// with the room steady, volume_db drops to -6 (RMS should halve).
 var dir = thisProcess.argv[0];
 var fails = 0;
 var check = { arg what, ok; ("% %".format(if(ok) { "OK  " } { "FAIL" }, what)).postln; if(ok.not) { fails = fails + 1 } };
@@ -26,9 +26,9 @@ score = Score([
 	[0.01, ['/s_new', \src, 1000, 0, 0, \out, 0]],
 	[0.01, ['/s_new', def.name, 1001, 3, 1000, \fx_bus, 0, \fx_mix, 1, \decay, 0.5,
 		\input_i, 2, \field_i, 2, \size_ms, 40, \hicut_i, 1, \depth_i, 2, \modtype_i, 2, \volume_db, 0]],
-	[2.0, ['/n_set', 1001, \volume_db, -6]],
-		[4.0, ['/c_get', 0]]
+	[4.0, ['/n_set', 1001, \volume_db, -6]],
+	[6.0, ['/c_get', 0]]
 ]);
 opts = ServerOptions.new.numOutputBusChannels_(2).numInputBusChannels_(2).sampleRate_(48000);
-score.recordNRT(dir +/+ "fx_rack.osc", dir +/+ "fx_rack.wav", nil, 48000, "WAV", "float", opts, "", 4,
+score.recordNRT(dir +/+ "fx_rack.osc", dir +/+ "fx_rack.wav", nil, 48000, "WAV", "float", opts, "", 6,
 	{ "FX CHECKS %".format(if(fails == 0) { "PASSED" } { "FAILED: " ++ fails }).postln; "RENDER DONE".postln; 0.exit });

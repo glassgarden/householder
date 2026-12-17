@@ -11,8 +11,10 @@ when in doubt, do what shallows does.
 
 ## Status (2026-12-17)
 
-- v1.0.0, written in one session. **Not yet run on hardware.** The user runs a norns shield
-  (stable firmware) with vehka/fx (the rack).
+- v1.1.0. The user runs a norns shield (stable firmware) with vehka/fx (the rack). They tried v1.0.0
+  on it and it "sounds great". It sang a high-pitched screech above DECAY 84% at very short sizes, which
+  v1.1.0 fixes (lesson 5). v1.1.0 also makes RATIO, DECAY and TONE show on the screen. Neither change
+  has been heard or seen on the device yet.
 - Verified offline: the engine compiles, NRT renders pass `check_renders.py`, the Lua harness
   passes, the fx mod harnesses pass (fork, original, rack), and the screen previews render cleanly.
 - **Unmeasured:** CPU on the Pi. It's six `DelayC` lines plus filters (roughly twice shallows'
@@ -56,14 +58,14 @@ never exact. The wet output is the tilt output → HI CUT → MIX. The mapping:
 | SIZE: reference delay; RATIO scales lines 2/3 (equal at noon)               | `*delays`: `r = 2^((ratio − 0.5)·3)`; lines = `[size, size·r^0.618, size·r]`, clipped 1.5–300 ms. **Lua mirrors this in `Householder.delays`** (screen): keep in step |
 | Feedback: own path −g, shared path +g·tilt(sum)                             | `x_i = in + g·(shared − y_i)`, via `LocalIn`/`LocalOut`; each line is delayed `dt − ControlDur` so the loop time is the line's length |
 | DECAY: single reflection → self-oscillation, onset at 2–3 o'clock           | `g = IEnvGen` curve 0 / .2 / .4 / .45 / .48 / .5 / .65 at knob 0 / .25 / .5 / .65 / .75 / .8 / 1. The common-mode loop gain is 2g, so g = 0.5 (knob 0.8) is the edge |
-| Self-oscillation sings notes; overridden by strong input                    | `(x·0.7).tanh / 0.7` at each line input (BBD headroom): the loop saturates, and a loud input compresses it                   |
+| Self-oscillation sings notes; overridden by strong input                    | `(x·0.7).tanh / 0.7` at each line input (BBD headroom): the loop saturates, and a loud input compresses it. A one-pole **damp** on the shared path closes from 16 kHz (knob ≤ 0.7) to 4.5 kHz (0.8) and 2.5 kHz (1), so the singing lands on a low harmonic (lesson 5) |
 | TONE: tilt around 500 Hz, in the wet and main feedback paths                | `OnePole` LP at 500 Hz + (x − LP) HP. Flat at noon; each end **cuts** the far side by up to 4.5 dB and **never boosts** (see lesson 1). The wet gets makeup gain `2^(|tilt|·0.375)` |
 | MOD DEPTH none/slight/more; TYPE cyclical/both/random; each line its own   | relative depth 0 / 0.6% / 2.5% of each line; `SinOsc.kr` and `LFNoise2.kr` per line at distinct rates; weights 1/0, .7/.7, 0/1 |
 | HI CUT toggle: open 8k / slight 4k / more 2k, first order                   | `OnePole` on the wet output only                                                                                             |
 | No companding: noisy                                                        | `PinkNoise` inside each line (in the loop, so it builds with DECAY); `noise` param                                           |
 | PAD jumper                                                                  | "input stage" option: −6 / 0 / +6 dB into a `tanh` soft clip                                                                 |
 | MIX, VOLUME (unity at noon, plenty of output)                               | equal-power cos/sin crossfade; volume in dB on the Lua side, linear amp on the engine                                        |
-| (extra) stereo                                                              | **Two networks**, A (L) and B (R). B's lines are `width · 30%` longer, with their own modulators. The shared paths cross-feed 25% (`shared_A = 0.75·tilt(ΣA) + 0.25·tilt(ΣB)`), so the total loop gain is unchanged and one side blooms into the other. `field` (option order is PSET-stable, append only): 0 mono = L+R in, output folded to mono, no width or cross-feed; 1 stereo (default); 2 mono > stereo = L+R into both rooms |
+| (extra) stereo                                                              | **Two networks**, A (L) and B (R). B's lines are `width · max(30%, 3 ms)` longer (see lesson 5), with their own modulators. The shared paths cross-feed 25% (`shared_A = 0.75·tilt(ΣA) + 0.25·tilt(ΣB)`), so the total loop gain is unchanged and one side blooms into the other. `field` (option order is PSET-stable, append only): 0 mono = L+R in, output folded to mono, no width or cross-feed; 1 stereo (default); 2 mono > stereo = L+R into both rooms |
 | (extra)                                                                     | wet soft ceiling `(wet·0.4).tanh`: linear at playing levels, keeps singing under full scale (peak ≈ 0.9)                     |
 | (extra)                                                                     | `bypass` (20 ms lag): the input stops feeding the room and the dry passes. `trails` 1 lets the tail ring on (and singing keeps singing); 0 mutes the wet too |
 | (extra)                                                                     | fx mod sends `send_a`/`send_b` exactly as shallows: `~sendA`/`~sendB` read once in `alloc`, an owned silent `sinkBus` if nil |
@@ -112,12 +114,20 @@ Startup policy: the same session autosave as shallows (`norns.state.data .. 'ses
 - K2 toggles bypass ("out of it"). Hold K3: E1/E2/E3 set mod depth / mod type / hi cut, with an overlay.
 - Screen: a one-point perspective room (vanishing point 64,24; floor edge y 50; plane at depth p is
   scaled by 1 / (1 + 9p)). Depth p of a line = log(d / 1.5 ms) / log(300 / 1.5). One wall per line,
-  sorted far to near, lit by `glow` (the line poll, instant rise, ×0.88 per frame fall); the walls sway
-  by mod depth/type (Lua-side, not polled). Room edges run from the screen corners to the farthest wall.
-  Wavefronts: a ring of wet levels; front k shows the **rise** of the level k·3 frames ago, so a hit is
-  one bright frame travelling in and a steady tail draws nothing. The back wall's texture follows TONE:
-  tile grid above 0.6, cork stipple below 0.4. A chair at the front (the listener). Three toggle
-  glyphs at the top right, positioned like the pedal's levers. Knob strip as in shallows.
+  sorted far to near, lit by `glow` (the line poll, instant rise, fall ×0.80..0.97 per frame with DECAY);
+  the walls sway by mod depth/type (Lua-side, not polled). Every panel knob shows (the user asked for
+  RATIO, DECAY and TONE to read on screen):
+  - RATIO: walls 2/3 also slide sideways by (p_i − p_1)·50 px, left and right: noon is one stacked wall,
+    off noon a staggered fan. Room edges run from the screen corners to the farthest wall (with its slide).
+  - DECAY: wavefronts are a ring of wet levels; front n shows the **rise** of the level n·3 frames ago, so
+    a hit is one bright frame travelling and a steady tail draws nothing. They bounce between the
+    listener and the farthest wall for 1..5 crossings (DECAY 0..0.8), ×(0.35..0.85) per crossing. Above
+    0.8 the walls hum (±1–2 px jitter, by how hard it sings and the wall's glow).
+  - TONE: the surfaces. Above 0.55, perspective tile seams on floor and ceiling (2..6); below 0.45, cork
+    stipple (up to 90 dots, spread evenly on screen) on floor, ceiling and side walls; the back wall
+    keeps its grid/stipple (0.6/0.4). Wavefront brightness ×(24 + 18·tone).
+  A chair at the front (the listener). Three toggle glyphs at the top right, positioned like the pedal's
+  levers. Knob strip as in shallows.
   User-rejected designs: none yet. (A first version drew every wavefront at its level; it read as a
   static tunnel, so it was replaced with the rise-only fronts before the user saw it.)
 - Rendering: a `clock.run` loop at 30 fps calls `tick()` and then the global `redraw()`.
@@ -137,6 +147,13 @@ Startup policy: the same session autosave as shallows (`norns.state.data .. 'ses
    (`\FxUnit.asClass`, `\FxSetup.asClass`); no engine commands from `cleanup()`.
 4. **Test shell:** the user's interactive shell is zsh, where `set -- $var` doesn't word-split. Run render
    loops through bash (`run_tests.sh` does). That's why the first DECAY sweep looked like DECAY did nothing.
+5. **Where the singing lands.** The two rooms (L/R) are cross-fed, so the loop only sings where their combs
+   line up, near f ≈ 1 / (B − A). With B purely relative (A·(1 + 0.15)), that's ≈ 7 / SIZE: 175 Hz at
+   40 ms but 4.6 kHz at 1.5 ms, which the user heard as a high-pitched screech at short sizes above DECAY
+   84%. MOD DEPTH none did the same at any size (modulation is relative, so it can't smear a tiny line).
+   The fix is a floor on the offset (3 ms·width) plus a shared-path damp that closes only near the edge:
+   the reverb below DECAY 0.7 is unchanged. `check_renders.py` asserts tiny unmodulated rooms sing with a
+   centroid under 1.6 kHz (they read about 700 Hz).
 
 ## Testing
 
@@ -151,16 +168,16 @@ FX_RACK=../fx-vehka-v2 test/run_tests.sh [path/to/norns-checkout] [tag]   # defa
    animation frames with valid screen levels and no NaNs; the monitor muted and restored; the session
    round-trips with bypass forced off.
 3. `frame.lua` + `raster.py` render previews (`play`, `hero`, `room`, `ratio_cw`, `ratio_ccw`, `tiny`,
-   `tile`, `cork`, `toggles`, `bypass`). `hero` is the README picture (`householder.png`, 640×320).
+   `tile`, `cork`, `dry_room`, `bounce`, `sing`, `toggles`, `bypass`). `hero` is the README picture (`householder.png`, 640×320).
 4. Engine: compiles with a stub `CroneEngine`, then NRT-renders `render.scd` (a noise burst at 0.1 s into
-   both inputs, then a pulsed 440 Hz tone into the left only from 4 s; optional bypass at 7 s) 11 times.
+   both inputs, then a pulsed 440 Hz tone into the left only from 4 s; optional bypass at 7 s) 13 times.
    `check_renders.py` asserts: DECAY 0 is one reflection; the tail grows with DECAY and SIZE; DECAY 1 sings
-   on its own with a peak under 1.0; the TONE extremes don't sing at 0.6; stereo blooms a left-only tone
+   on its own with a peak under 1.0; tiny unmodulated rooms (1.5 and 4 ms) sing a note (centroid < 1.6 kHz); the TONE extremes don't sing at 0.6; stereo blooms a left-only tone
    into the right; mono is identical on both sides; mono > stereo is wide (corr < 0.8) and centred; bypass
    with trails off is exactly the dry.
 5. fx mod (`FX_CHECKOUT`, default `../fx`, with remote `upstream` = sixolet/fx): `mod_harness.lua` plus
    `fx.scd`, as in shallows. Rack (`FX_RACK`): `mod_rack_harness.lua` plus `fx_rack.scd`. Volume_db −6 at
-   2 s should roughly halve the RMS measured from 3 s (the reverb tail spills before that).
+   4 s should halve the RMS (3–4 s vs 5–6 s, whole pulse periods with the room steady).
 
 Environment notes: local `lua` is 5.5 (the harness shims `math.pow`); Python deps go through
 `uv run --with ...`; the norns checkout `../norns` is on a 3.x branch, read stable code with

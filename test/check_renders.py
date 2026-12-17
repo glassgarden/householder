@@ -44,6 +44,16 @@ check(f"decay 1 sings on its own (rms {sing.round(3)}) and stays under full scal
       sing.min() > 0.05 and np.abs(x).max() < 1.0)
 check(f"tone extremes don't sing at decay 0.6: tails {tail('t0'):.2f} / {tail('t1'):.2f} s",
       tail('t0') < 4 and tail('t1') < 4)
+def centroid(n, t0, t1):
+    x, sr = load(n)
+    m = x[int(t0 * sr):int(t1 * sr)].mean(1)
+    w = np.abs(np.fft.rfft(m * np.hanning(len(m)))) ** 2
+    return (w * np.fft.rfftfreq(len(m), 1 / sr)).sum() / w.sum()
+
+# a tiny, unmodulated room sings a note, not a screech (it used to land near 7 / SIZE: 4.6 kHz)
+for n in ('tiny', 'tiny4'):
+    c, r = centroid(n, 7.5, 10), rms(n, 7.5, 10).min()
+    check(f"{n} room at decay 1 sings a note: rms {r:.2f}, centroid {c:.0f} Hz < 1600", r > 0.05 and c < 1600)
 c = corr('d50', 4.2, 7)
 check(f"stereo: a left-only tone blooms into the right (R/L rms {rms('d50', 4.2, 7).round(3)})",
       rms('d50', 4.2, 7)[1] > 0.1 * rms('d50', 4.2, 7)[0])

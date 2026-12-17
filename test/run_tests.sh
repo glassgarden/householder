@@ -49,8 +49,8 @@ if command -v uv >/dev/null; then
   echo "== screen preview"
   mkdir -p "$OUT/framedata"
   lua "$HERE/frame.lua" "$OUT/core" "$PROJ" "$OUT" 2>&1 | grep -v "^pset >>" || true
-  uv run -q --no-project --with pillow python -I "$HERE/raster.py" "$OUT" play hero room ratio_cw ratio_ccw tiny tile cork toggles bypass
-  echo "   $OUT/{play,hero,room,ratio_cw,ratio_ccw,tiny,tile,cork,toggles,bypass}.png"
+  uv run -q --no-project --with pillow python -I "$HERE/raster.py" "$OUT" play hero room ratio_cw ratio_ccw tiny tile cork dry_room bounce sing toggles bypass
+  echo "   $OUT/{play,hero,room,ratio_cw,ratio_ccw,tiny,tile,cork,dry_room,bounce,sing,toggles,bypass}.png"
 fi
 
 if command -v sclang >/dev/null; then
@@ -70,6 +70,7 @@ YAML
     "big decay 0.5 size 0.12" "t0 decay 0.6 tone 0" "t1 decay 0.6 tone 1"
     "mono decay 0.6 field 0" "mw decay 0.6 field 2"
     "byp decay 0.6 trails 0 bypassAt7 1" "dry mix 0"
+    "tiny decay 1 depth 0 size 0.0015" "tiny4 decay 1 depth 0 size 0.004"
   )
   for run in "${runs[@]}"; do
     set -- $run; name=$1; shift
@@ -107,7 +108,7 @@ YAML
       uv run -q --no-project --with numpy --with soundfile python -I -c "
 import sys, numpy as np, soundfile as sf
 x, sr = sf.read(sys.argv[1]); assert not np.isnan(x).any()
-a, b = [np.sqrt((x[int(t0*sr):int(t1*sr)]**2).mean()) for t0, t1 in ((1.2, 2), (3.0, 4))]
+a, b = [np.sqrt((x[int(t0*sr):int(t1*sr)]**2).mean()) for t0, t1 in ((3.0, 4.0), (5.0, 6.0))]
 print(f'   rack render: rms {a:.3f} -> {b:.3f} after volume_db -6 (ratio {b/a:.2f}, expect ~0.5)')
 assert 0.4 < b / a < 0.6" "$OUT/fx_rack/out/fx_rack.wav"
     fi

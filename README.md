@@ -42,9 +42,9 @@ householder mutes the system **monitor** level while it runs, because the engine
 
 You're sitting in the room: the chair at the front is you.
 
-- **Walls:** one wall per delay line, as far away as the line is long. SIZE moves them all. RATIO pulls lines 2 and 3 away from line 1, or brings them closer; at noon the three walls are one. Each wall lights up with its line's level. With modulation on, the walls sway.
-- **Wavefronts:** each sound you play travels into the room as a frame moving away from you.
-- **Back wall:** TONE sets the surface. Turn it towards bright and the wall is ceramic tile; towards dark and it's cork.
+- **Walls:** one wall per delay line, as far away as the line is long. SIZE moves them all. RATIO pulls lines 2 and 3 away from line 1 or brings them closer, and fans them out to the sides, so an uneven room looks staggered. At noon the three walls are one. Each wall lights up with its line's level and holds the light longer as DECAY goes up. With modulation on, the walls sway. When the room sings, they hum.
+- **Wavefronts:** each sound you play travels into the room as a frame moving away from you. With DECAY up it bounces off the back wall and comes back, crossing the room as many as five times and growing dimmer on each crossing. At DECAY 0 it goes in once and is gone.
+- **Surfaces:** TONE sets the room's material. Turned towards bright, the floor and ceiling are ceramic tile and the wavefronts reflect brightly. Turned towards dark, everything is cork and the wavefronts come back dull. Around noon the room is bare.
 - **Toggles:** the three little switches at the top right, as on the panel.
 - **Knob strip:** all six panel knobs; the lit pair is on the current page. The values show for a moment after you turn a knob or change page.
 
@@ -54,7 +54,7 @@ You're sitting in the room: the chair at the front is you.
 
 - **size:** the reference delay (line 1), from 1.5 ms (tiny rooms, close to flanging) to 150 ms (slap-back range). Longer lines are also darker, as on a real BBD.
 - **ratio:** lines 2 and 3 relative to line 1. At noon all three are equal. Turning clockwise lengthens them (up to about 1 : 1.9 : 2.8) and turning counter-clockwise shortens them. Simple ratios flutter; odd ones diffuse.
-- **decay:** the gain of all four feedback paths. At 0 you get a single reflection. The tail grows to about 75%, the room starts to sing around 80%, and from there up it's well into self-oscillation. A loud input pushes the singing aside.
+- **decay:** the gain of all four feedback paths. At 0 you get a single reflection. The tail grows to about 75%, the room starts to sing around 80%, and from there up it's well into self-oscillation. The pitch it sings depends on SIZE: tiny rooms sing higher notes, big ones low. A loud input pushes the singing aside.
 - **tone:** a tilt filter around 500 Hz, flat at noon. It sits in the main feedback path as well as the wet output, so it shapes how each band decays. Cork (counter-clockwise) cuts highs; tile (clockwise) cuts lows. The tail is longest at noon.
 - **mix:** dry ↔ wet, as an equal-power crossfade.
 - **volume:** output level; 0 dB is unity.
@@ -70,7 +70,7 @@ You're sitting in the room: the chair at the front is you.
   - _mono_: sums L+R and gives the same result on both outputs, like the pedal.
   - _stereo_ (default): L goes into the left room and R into the right. Each side blooms into the other through the cross-fed shared paths.
   - _mono > stereo_: sums L+R into both rooms, for a wide room from one guitar in either jack.
-- **width:** how much longer the right room's lines are than the left's (up to 30%). At 0 the rooms are twins; higher values sound wider.
+- **width:** how much longer the right room's lines are than the left's (up to 30%, and never less than 3 ms at full width, so tiny rooms are wide too). At 0 the rooms are twins; higher values sound wider.
 - **bypass trails:** _on_ (default): in bypass the input stops feeding the room and the tail rings out. If the room is singing, it keeps singing until you turn DECAY down. _off_: the wet is muted with the bypass.
 - **dry monitor:** _muted_ (default) or _system level_. The norns input monitor sends dry input straight to the outputs, beside the engine, so with it up even 100% wet still sounds dry. householder mutes it while running and restores your MIX setting on exit.
 - **bypass**

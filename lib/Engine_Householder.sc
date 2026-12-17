@@ -31,7 +31,7 @@
 //   field i     0 = mono (L+R summed in, mono out, like the pedal)
 //               1 = stereo (L and R each into their own room, dry kept L/R)
 //               2 = mono > stereo (L+R into both rooms, stereo out: one guitar, wide room)
-//   width f     0..1: how much longer the right room's lines are (up to 30%): stereo spread
+//   width f     0..1: how much longer the right room's lines are (up to 30%, at least 3 ms): spread
 //   bypass i    0/1: input to the room muted, dry passes; the room rings out (trails)
 //   trails i    0/1: 1 = the tail rings on in bypass, 0 = the wet is muted too
 //
@@ -98,7 +98,11 @@ Engine_Householder : CroneEngine {
 		var tiltC = exp(-2pi * 500 * SampleDur.ir);
 		var tilt = { arg x; var lp = OnePole.ar(x, tiltC); (lp * lowG) + ((x - lp) * highG) };
 		var dtsA = this.delays(size.lag(0.3), ratio.lag(0.3));
-		var dtsB = dtsA * (1 + (width.lag(0.3).clip(0, 1) * 0.3 * (1 - mono)));
+		// R's lines are longer by width * 30%, but by at least width * 3 ms: the two rooms share
+		// resonances only near 1 / offset, which is where the singing lands, so a purely relative
+		// offset made tiny rooms sing at kHz (7 / SIZE)
+		var wB = width.lag(0.3).clip(0, 1) * (1 - mono);
+		var dtsB = dtsA.collect { arg d; d + (max(d * 0.3, 0.003) * wB) };
 		var dts = dtsA ++ dtsB;
 
 		// modulation from the "microcontroller": every line its own cyclical and random motion
@@ -113,7 +117,12 @@ Engine_Householder : CroneEngine {
 		// shortened by one block so the loop time is the line's own length
 		var fb = LocalIn.ar(6);
 		var cross = 0.25 * (1 - mono);
-		var sharedA = tilt.(fb[0..2].sum), sharedB = tilt.(fb[3..5].sum);
+		// near the singing edge the shared path darkens (a driven BBD loses its top): the singing
+		// settles on a low harmonic, a note, instead of screeching on whichever high one wins.
+		// Below 0.7 it's out of the way (16 kHz), so the reverb itself is unchanged
+		var damp = IEnvGen.kr(Env([16000, 16000, 4500, 2500], [0.7, 0.1, 0.2], \exp), decay.lag(0.1).clip(0, 1));
+		var dampC = exp(-2pi * damp * SampleDur.ir);
+		var sharedA = OnePole.ar(tilt.(fb[0..2].sum), dampC), sharedB = OnePole.ar(tilt.(fb[3..5].sum), dampC);
 		var shared = [(sharedA * (1 - cross)) + (sharedB * cross), (sharedB * (1 - cross)) + (sharedA * cross)];
 		var hiss = noise.lag(0.1).clip(0, 1).squared * 0.004;
 		var ys = 6.collect { arg i;
