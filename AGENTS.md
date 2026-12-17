@@ -164,4 +164,4 @@ FX_RACK=../fx-vehka-v2 test/run_tests.sh [path/to/norns-checkout] [tag]   # defa
 
 Environment notes: local `lua` is 5.5 (the harness shims `math.pow`); Python deps go through
 `uv run --with ...`; the norns checkout `../norns` is on a 3.x branch, read stable code with
-`git show v2.9.4:<path>`. The project isn't a git repo yet; commit only when asked.
+`git show v2.9.4:<path>`. The project is a git repo (`main`, no remote yet); commit only when asked.
