@@ -129,7 +129,8 @@ Engine_Householder : CroneEngine {
 			var side = (i / 3).floor;
 			var dtA = Lag.ar(K2A.ar(dts[i] * (1 + (mods[i] * depthAmt))), 0.01);
 			// a BBD's bandwidth follows its clock (4096 stages): the longer the line, the darker
-			var bw = ((1024 / dtA) * 0.7).clip(2000, 13000);
+			// (LPF reads its cutoff once per block, so a control-rate cutoff is the same sound, cheaper)
+			var bw = ((1024 / A2K.kr(dtA)) * 0.7).clip(2000, 13000);
 			// own path (-g, out of phase) + shared path (+g, in phase): the line hears the others
 			var x = feeds[side] + (g * (shared[side] - fb[i]));
 			// BBD headroom: the loop saturates instead of running away, and a loud input
@@ -151,15 +152,22 @@ Engine_Householder : CroneEngine {
 		};
 		wet = (wet * 0.4).tanh;
 
-		levels = 3.collect { arg i; Amplitude.kr((ys[i] + ys[i + 3]) * 0.5, 0.01, 0.25) };
-		lvl = Amplitude.kr((wet[0] + wet[1]) * 0.5, 0.01, 0.3);
+		// the readings only drive the screen: their followers run at control rate (one sample per
+		// block, cheaper on the Pi), on the block's first sample. The audio doesn't use them
+		levels = 3.collect { arg i; Amplitude.kr(A2K.kr((ys[i] + ys[i + 3]) * 0.5), 0.01, 0.25) };
+		lvl = Amplitude.kr(A2K.kr((wet[0] + wet[1]) * 0.5), 0.01, 0.3);
 
 		// bypass: the dry passes untouched (routed like the field); with trails the tail rings
 		// on, without it the wet fades out with the dry
-		dryGain = (mix * 0.5pi).cos;
-		wetGain = (mix * 0.5pi).sin;
-		final = (dry * (dryGain + ((1 - dryGain) * bypass)))
-			+ (wet * wetGain * (1 - (bypass * (1 - trails))));
+		// fully wet, no bypass (the fx mod's units): the dry term is dry * cos(pi/2) = dry * 6e-17
+		if((mix == 1) and: { bypass == 0 }) {
+			final = wet;
+		} {
+			dryGain = (mix * 0.5pi).cos;
+			wetGain = (mix * 0.5pi).sin;
+			final = (dry * (dryGain + ((1 - dryGain) * bypass)))
+				+ (wet * wetGain * (1 - (bypass * (1 - trails))));
+		};
 		final = final * volume.lag(0.05);
 		^(out: final, lines: levels, wet: lvl)
 	}

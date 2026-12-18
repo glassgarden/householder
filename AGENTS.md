@@ -9,7 +9,7 @@ The name is deliberately not "Placeholder": it's an homage, not the product. Kee
 only in the README credit. This is the sibling of `../shallows` (same structure, same conventions);
 when in doubt, do what shallows does.
 
-## Status (2026-12-17)
+## Status (2026-12-18)
 
 - v1.1.0. The user runs a norns shield (stable firmware) with vehka/fx (the rack). They tried v1.0.0
   on it and it "sounds great". It sang a high-pitched screech above DECAY 84% at very short sizes, which
@@ -17,8 +17,16 @@ when in doubt, do what shallows does.
   has been heard or seen on the device yet.
 - Verified offline: the engine compiles, NRT renders pass `check_renders.py`, the Lua harness
   passes, the fx mod harnesses pass (fork, original, rack), and the screen previews render cleanly.
-- **Unmeasured:** CPU on the Pi. It's six `DelayC` lines plus filters (roughly twice shallows'
-  delay count), so it should be light, but check `norns.audio` CPU or xruns on the device.
+- **CPU on the Pi (2026-12-18, measured):** about 20 points of scsynth's budget (scsynth `/status`
+  average CPU) in the vehka rack. On rachim (57% alone) that took the peaks over 100%: jack xruns,
+  heard as pops. Harold is about 11. Offline, at the same settings: harold 1, householder 1.85,
+  temper about 3.2, wilco 1, shallows and longevity 0.7.
+  Where it goes: the six `PinkNoise` (hiss) are 24% of it, then the `DelayC` lines, LPFs and tanh.
+  Bit-identical savings applied (nulled against the old renders, about 7%): the screen-only
+  followers at control rate (`Amplitude.kr(A2K.kr(x))`), the lines' cutoff at control rate (LPF
+  reads it once per block), no dry term when mix is the constant 1. **Rejected by ear:** one hiss
+  source per side instead of per line (11% cheaper, but the singing came out darker). Keep one
+  `PinkNoise` per line.
   Also unknown: whether the ranges feel right by ear.
 - Possible next steps, to do only if asked: tune DECAY/TONE/SIZE curves from the user's listening
   notes; crow inputs for the pedal's D (decay CV) and S (size CV, "flips delay lengths") jacks; an
