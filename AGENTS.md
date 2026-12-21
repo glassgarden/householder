@@ -169,8 +169,10 @@ Startup policy: the same session autosave as shallows (`norns.state.data .. 'ses
 ## Testing
 
 ```bash
-FX_RACK=../fx-vehka-v2 test/run_tests.sh [path/to/norns-checkout] [tag]   # defaults: ../norns, v2.9.4
+FX_RACK=../fx-vehka-v2 test/run_tests.sh [path/to/norns-checkout] ["tag ..."]   # defaults: ../norns, "v2.9.4 origin/main"
 ```
+
+The Lua stages (core export, script harness, fx v1 and rack harnesses) run once per core: stable v2.9.4 and master (`origin/main`, 3.x) by default, each with a fresh data folder; the previews and SuperCollider stages use the first. A ref missing from the checkout is skipped (`git fetch` in ../norns). The owner's norns follows master (2026-12-21).
 
 1. `luac -p`.
 2. `harness.lua` against the real norns `paramset`/`controlspec` from the tag: every engine command is
@@ -192,4 +194,4 @@ FX_RACK=../fx-vehka-v2 test/run_tests.sh [path/to/norns-checkout] [tag]   # defa
 
 Environment notes: local `lua` is 5.5 (the harness shims `math.pow`); Python deps go through
 `uv run --with ...`; the norns checkout `../norns` is on a 3.x branch, read stable code with
-`git show v2.9.4:<path>`. The project is a git repo (`main`, no remote yet); commit only when asked.
+`git show v2.9.4:<path>` and master with `git show origin/main:<path>`. Target stable v2.9.4 and master (3.x), which the owner's norns follows. The project is a git repo (`main`, no remote yet); commit only when asked.
