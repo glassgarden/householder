@@ -2,6 +2,7 @@
 -- screen, polls and clock. usage: lua harness.lua <norns core dir> <project dir> <data dir>
 local CORE, PROJ = arg[1], arg[2]
 math.pow = math.pow or function(a, b) return a ^ b end
+math.log10 = math.log10 or function(x) return math.log(x, 10) end
 _norns = { get_time = function() return 1, 0 end }
 audio = { level_monitor = function(l) MON = l end }
 package.path = CORE .. '/lua/?.lua;' .. CORE .. '/lua/lib/?.lua;' .. CORE .. '/lua/core/?.lua;' .. package.path
@@ -123,3 +124,31 @@ assert(params:get('householder_bypass') == 0 and sent.bypass[1] == 0, 'bypass sh
 assert(sent.field[1] == 2 and sent.hicut[1] == 4000, 'restored values should reach the engine')
 print('OK session restored', params:string('householder_size'), params:string('householder_field'))
 cleanup()
+
+-- norns' own params are in the same paramset: the session neither saves nor restores them, not even
+-- from a session file written before lib/session.lua, which has them
+do
+  local function launch(rev)
+    params = ParamSet.new()
+    params:add_control('rev_return_level', 'rev', controlspec.new(-math.huge, 18, 'db', 0, 0, 'dB'))
+    params:add_number('system_number', 'system', 0, 10, 0)
+    params:set('rev_return_level', rev); params:set('system_number', 3)
+    dofile(PROJ .. '/householder.lua')
+    init()
+  end
+  local FILE = DATA .. 'session.pset'
+  launch(-6)
+  params:set('householder_volume', -3)
+  local vol = params:get('householder_volume')
+  cleanup()
+  local text = io.open(FILE):read('a')
+  assert(text:find('"householder_volume"', 1, true), 'the script\'s own params should be saved')
+  assert(not text:find('rev_return_level', 1, true) and not text:find('system_number', 1, true), 'system params saved')
+  local fd = io.open(FILE, 'a'); fd:write('"rev_return_level": -6\n"system_number": 9\n"gone": 1\n'); fd:close()
+  launch(-20)
+  assert(math.abs(params:get('rev_return_level') + 20) < 0.01, 'the session moved the reverb: ' .. params:get('rev_return_level'))
+  assert(params:get('system_number') == 3, 'the session moved a system param')
+  assert(math.abs(params:get('householder_volume') - vol) < 0.01, 'volume not restored')
+  cleanup()
+  print('OK session leaves the system params alone')
+end

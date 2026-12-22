@@ -116,6 +116,9 @@ Option orders are PSET-stable (append only): depth none/slight/more, modtype cyc
 hicut open/slight/more, input pad/normal/boost, field mono/stereo/mono > stereo, trails off/on.
 Startup policy: the same session autosave as shallows (`norns.state.data .. 'session.pset'`, written in
 `cleanup()` after a complete init, read silently in `init()`, bypass forced off, then one `params:bang()`).
+`lib/session.lua` saves and restores only the script's own params (those `add_params` adds), never the system's in the
+same paramset, which `params:write` would include (reverb, compressor, softcut inputs). The same file is in harold,
+householder, longevity, shallows, wilco, pollen and terrarium.
 
 ## UI
 
