@@ -35,8 +35,8 @@ householder mutes the system **monitor** level while it runs, because the engine
 | ---------- | ------------------------------------------------- |
 | E1         | page: SIZE·RATIO / DECAY·TONE / MIX·VOLUME        |
 | E2 / E3    | the two lit knobs                                 |
-| K2         | bypass (the room rings out)                       |
-| hold K3    | the toggles: E1 mod depth, E2 mod type, E3 hi cut |
+| hold K2    | the toggles: E1 mod depth, E2 mod type, E3 hi cut |
+| K3         | bypass (the room rings out)                       |
 
 ## The screen
 

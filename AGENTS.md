@@ -125,7 +125,8 @@ householder, longevity, shallows, wilco, pollen and terrarium.
 - E1 pages through the pairs (SIZE·RATIO / DECAY·TONE / MIX·VOLUME); E2/E3 edit the lit pair.
   The values show for 2.5 s after a turn or page change, over a black box at the top left; the
   rest of the time the room is unobstructed.
-- K2 toggles bypass ("out of it"). Hold K3: E1/E2/E3 set mod depth / mod type / hi cut, with an overlay.
+- K3 toggles bypass ("out of it"), as in harold, longevity, shallows and wilco (the user wants K3 = bypass
+  across the scripts). Hold K2: E1/E2/E3 set mod depth / mod type / hi cut, with an overlay.
 - Screen: a one-point perspective room (vanishing point 64,24; floor edge y 50; plane at depth p is
   scaled by 1 / (1 + 9p)). Depth p of a line = log(d / 1.5 ms) / log(300 / 1.5). One wall per line,
   sorted far to near, lit by `glow` (the line poll, instant rise, fall ×0.80..0.97 per frame with DECAY);
@@ -180,7 +181,7 @@ The Lua stages (core export, script harness, fx v1 and rack harnesses) run once 
 1. `luac -p`.
 2. `harness.lua` against the real norns `paramset`/`controlspec` from the tag: every engine command is
    banged with the right units and defaults; the Lua `delays` matches the engine's shape; full encoder sweeps
-   on every page; K3+E1/E2/E3 toggles; bypass; field/trails; formatters (`equal`, `flat`, `sings`); 600
+   on every page; K2+E1/E2/E3 toggles; bypass; field/trails; formatters (`equal`, `flat`, `sings`); 600
    animation frames with valid screen levels and no NaNs; the monitor muted and restored; the session
    round-trips with bypass forced off.
 3. `frame.lua` + `raster.py` render previews (`play`, `hero`, `room`, `ratio_cw`, `ratio_ccw`, `tiny`,

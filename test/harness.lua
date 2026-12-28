@@ -64,19 +64,19 @@ for p = 1, 3 do
   for i = 1, 120 do enc(2, 1); enc(3, 1); redraw() end
   for i = 1, 240 do enc(2, -1); enc(3, -1); redraw() end
 end
--- K3 held: the encoders set the toggles
-key(3, 1)
-enc(1, 1); assert(params:string('householder_depth') == 'more', 'E1 + K3: depth')
-enc(2, 1); assert(params:string('householder_modtype') == 'random', 'E2 + K3: type')
-enc(3, 2); assert(sent.hicut[1] == 2000, 'E3 + K3: hi cut 2k')
+-- K2 held: the encoders set the toggles
+key(2, 1)
+enc(1, 1); assert(params:string('householder_depth') == 'more', 'E1 + K2: depth')
+enc(2, 1); assert(params:string('householder_modtype') == 'random', 'E2 + K2: type')
+enc(3, 2); assert(sent.hicut[1] == 2000, 'E3 + K2: hi cut 2k')
 redraw()
 for i = 1, 3 do for s = 1, 5 do enc(i, -1); redraw() end; for s = 1, 5 do enc(i, 1); redraw() end end
-key(3, 0)
+key(2, 0)
 local p0 = page
 enc(2, 1) -- back to knobs
 print('OK toggles', params:string('householder_depth'), params:string('householder_modtype'), params:string('householder_hicut'))
-key(2, 1); key(2, 0); assert(params:get('householder_bypass') == 1 and sent.bypass[1] == 1); frames(10)
-key(2, 1); assert(params:get('householder_bypass') == 0)
+key(3, 1); key(3, 0); assert(params:get('householder_bypass') == 1 and sent.bypass[1] == 1); frames(10)
+key(3, 1); assert(params:get('householder_bypass') == 0)
 for i = 1, 3 do params:set('householder_field', i); frames(3) end
 assert(sent.field[1] == 2 and params:string('householder_field') == 'mono > stereo')
 params:set('householder_trails', 1); assert(sent.trails[1] == 0)
@@ -97,8 +97,8 @@ init(); assert(MON == 0, 'monitor not muted')
 local co = coroutine.wrap(clocks[#clocks])
 for i = 1, 600 do
   feed()
-  if i == 300 then key(2, 1) end
-  if i == 400 then key(2, 1) end
+  if i == 300 then key(3, 1) end
+  if i == 400 then key(3, 1) end
   if i % 50 == 0 then
     params:set('householder_depth', (i // 50) % 3 + 1)
     params:set('householder_modtype', (i // 150) % 3 + 1)

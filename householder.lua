@@ -7,9 +7,9 @@
 --
 -- E1: page
 -- E2/E3: the two lit knobs
--- K2: bypass
--- hold K3: E1 depth, E2 type,
+-- hold K2: E1 depth, E2 type,
 --          E3 hi cut
+-- K3: bypass
 --
 -- more in PARAMS > INSIDE
 --
@@ -32,7 +32,7 @@ local HOT = 2.5              -- seconds the values stay up after a turn
 local PAGES = { { 1, 2 }, { 3, 4 }, { 5, 6 } }
 local page = 1
 local touched = { 0, 0, 0, 0, 0, 0 }   -- util.time() of the last turn per panel control
-local held3 = false                   -- K3 held: the encoders set the toggles
+local held2 = false                   -- K2 held: the encoders set the toggles
 
 -- visual state fed by engine polls
 local vis = { 0, 0, 0, wet = 0 }      -- each line's level, and the wet output's
@@ -299,12 +299,12 @@ local function draw_switches()
   screen.fill()
   for i, s in ipairs(hh.switches) do
     local x = 109 + (i - 1) * 6
-    screen.level(held3 and 6 or 2)
+    screen.level(held2 and 6 or 2)
     screen.move(x + 1.5, 1)
     screen.line(x + 1.5, 9)
     screen.stroke()
     local pos = SWITCH_POS[s.id][params:get(s.id)]
-    screen.level(held3 and 15 or 8)
+    screen.level(held2 and 15 or 8)
     screen.rect(x, ({ 1, 4, 7 })[pos], 3, 2)
     screen.fill()
   end
@@ -335,7 +335,7 @@ local function draw_text()
   end
 end
 
--- K3 held: the three toggles, large
+-- K2 held: the three toggles, large
 local function draw_toggles()
   screen.level(0)
   screen.rect(14, 12, 100, 33)
@@ -360,7 +360,7 @@ local function draw_knobs(b)
   for i, c in ipairs(hh.panel) do
     local x = 11 + (i - 1) * 21
     local a = math.pi * 0.75 + params:get_raw(c.id) * math.pi * 1.5
-    local on = lit[i] and not held3
+    local on = lit[i] and not held2
     screen.level(on and (b and 6 or 12) or 2)
     screen.move(x + 4, KNOB_Y)   -- start the pen on the circle: cairo joins it to the arc
     screen.circle(x, KNOB_Y, 4)
@@ -372,7 +372,7 @@ local function draw_knobs(b)
   end
   -- page marker under the lit pair
   local x0 = 11 + (PAGES[page][1] - 1) * 21
-  screen.level(held3 and 1 or (b and 3 or 6))
+  screen.level(held2 and 1 or (b and 3 or 6))
   screen.move(x0 - 4, 63)
   screen.line(x0 + 25, 63)
   screen.stroke()
@@ -385,7 +385,7 @@ function redraw()
   screen.line_width(1)
   draw_room(b)
   draw_switches()
-  if held3 then draw_toggles() else draw_text() end
+  if held2 then draw_toggles() else draw_text() end
   draw_knobs(b)
   screen.update()
 end
@@ -394,7 +394,7 @@ end
 -- input
 
 function enc(n, d)
-  if held3 then
+  if held2 then
     params:delta(hh.switches[n].id, d)
     return
   end
@@ -410,9 +410,9 @@ function enc(n, d)
 end
 
 function key(n, z)
-  if n == 3 then
-    held3 = z == 1
-  elseif n == 2 and z == 1 then
+  if n == 2 then
+    held2 = z == 1
+  elseif n == 3 and z == 1 then
     params:set('householder_bypass', bypassed() and 0 or 1)
   end
 end
