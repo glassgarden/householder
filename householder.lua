@@ -3,7 +3,7 @@
 -- three delay lines that
 -- only hear each other
 --
--- v1.1.0
+-- v1.2.0
 --
 -- E1: page
 -- E2/E3: the two lit knobs

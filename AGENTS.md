@@ -9,12 +9,13 @@ The name is deliberately not "Placeholder": it's an homage, not the product. Kee
 only in the README credit. This is the sibling of `../shallows` (same structure, same conventions);
 when in doubt, do what shallows does.
 
-## Status (2026-12-18)
+## Status (2026-12-31)
 
-- v1.1.0. The user runs a norns shield (stable firmware) with vehka/fx (the rack). They tried v1.0.0
+- v1.2.0. The user runs a norns shield (stable firmware) with vehka/fx (the rack). They tried v1.0.0
   on it and it "sounds great". It sang a high-pitched screech above DECAY 84% at very short sizes, which
   v1.1.0 fixes (lesson 5). v1.1.0 also makes RATIO, DECAY and TONE show on the screen. Neither change
-  has been heard or seen on the device yet.
+  has been heard or seen on the device yet. v1.2.0 makes stereo rooms sing from DECAY 85% and widens NOISE
+  (lesson 6); not heard on the device yet either.
 - Verified offline: the engine compiles, NRT renders pass `check_renders.py`, the Lua harness
   passes, the fx mod harnesses pass (fork, original, rack), and the screen previews render cleanly.
 - **CPU on the Pi (2026-12-18, measured):** about 20 points of scsynth's budget (scsynth `/status`
