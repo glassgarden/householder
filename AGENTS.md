@@ -65,15 +65,15 @@ never exact. The wet output is the tilt output → HI CUT → MIX. The mapping:
 | Three BBDs (V3205, 4096 stages), clocked by a microcontroller              | `DelayC` (max 0.35 s) between a 13 kHz anti-alias LPF and a recovery LPF tracking the clock: `(1024 / dt) · 0.7`, clipped 2–13 kHz |
 | SIZE: reference delay; RATIO scales lines 2/3 (equal at noon)               | `*delays`: `r = 2^((ratio − 0.5)·3)`; lines = `[size, size·r^0.618, size·r]`, clipped 1.5–300 ms. **Lua mirrors this in `Householder.delays`** (screen): keep in step |
 | Feedback: own path −g, shared path +g·tilt(sum)                             | `x_i = in + g·(shared − y_i)`, via `LocalIn`/`LocalOut`; each line is delayed `dt − ControlDur` so the loop time is the line's length |
-| DECAY: single reflection → self-oscillation, onset at 2–3 o'clock           | `g = IEnvGen` curve 0 / .2 / .4 / .45 / .48 / .5 / .65 at knob 0 / .25 / .5 / .65 / .75 / .8 / 1. The common-mode loop gain is 2g, so g = 0.5 (knob 0.8) is the edge |
+| DECAY: single reflection → self-oscillation, onset at 2–3 o'clock           | `g = IEnvGen` curve 0 / .2 / .4 / .45 / .48 / .5 / .575 / .65 at knob 0 / .25 / .5 / .65 / .75 / .8 / .85 / 1 (lesson 6). The common-mode loop gain is 2g, so g = 0.5 (knob 0.8) is the edge |
 | Self-oscillation sings notes; overridden by strong input                    | `(x·0.7).tanh / 0.7` at each line input (BBD headroom): the loop saturates, and a loud input compresses it. A one-pole **damp** on the shared path closes from 16 kHz (knob ≤ 0.7) to 4.5 kHz (0.8) and 2.5 kHz (1), so the singing lands on a low harmonic (lesson 5) |
 | TONE: tilt around 500 Hz, in the wet and main feedback paths                | `OnePole` LP at 500 Hz + (x − LP) HP. Flat at noon; each end **cuts** the far side by up to 4.5 dB and **never boosts** (see lesson 1). The wet gets makeup gain `2^(|tilt|·0.375)` |
 | MOD DEPTH none/slight/more; TYPE cyclical/both/random; each line its own   | relative depth 0 / 0.6% / 2.5% of each line; `SinOsc.kr` and `LFNoise2.kr` per line at distinct rates; weights 1/0, .7/.7, 0/1 |
 | HI CUT toggle: open 8k / slight 4k / more 2k, first order                   | `OnePole` on the wet output only                                                                                             |
-| No companding: noisy                                                        | `PinkNoise` inside each line (in the loop, so it builds with DECAY); `noise` param                                           |
+| No companding: noisy                                                        | `PinkNoise` inside each line (in the loop, so it builds with DECAY); `noise` param: n²·0.004 up to the default 0.2, then steeper, +25 dB at 1 (lesson 6)                                           |
 | PAD jumper                                                                  | "input stage" option: −6 / 0 / +6 dB into a `tanh` soft clip                                                                 |
 | MIX, VOLUME (unity at noon, plenty of output)                               | equal-power cos/sin crossfade; volume in dB on the Lua side, linear amp on the engine                                        |
-| (extra) stereo                                                              | **Two networks**, A (L) and B (R). B's lines are `width · max(30%, 3 ms)` longer (see lesson 5), with their own modulators. The shared paths cross-feed 25% (`shared_A = 0.75·tilt(ΣA) + 0.25·tilt(ΣB)`), so the total loop gain is unchanged and one side blooms into the other. `field` (option order is PSET-stable, append only): 0 mono = L+R in, output folded to mono, no width or cross-feed; 1 stereo (default); 2 mono > stereo = L+R into both rooms |
+| (extra) stereo                                                              | **Two networks**, A (L) and B (R). B's lines are `width · max(30%, 3 ms)` longer (see lesson 5), with their own modulators. The shared paths cross-feed 25% (`shared_A = 0.75·tilt(ΣA) + 0.25·tilt(ΣB)`), so one side blooms into the other; the cross-feed fades to 0 from DECAY 0.8 to 0.85 (lesson 6). `field` (option order is PSET-stable, append only): 0 mono = L+R in, output folded to mono, no width or cross-feed; 1 stereo (default); 2 mono > stereo = L+R into both rooms |
 | (extra)                                                                     | wet soft ceiling `(wet·0.4).tanh`: linear at playing levels, keeps singing under full scale (peak ≈ 0.9)                     |
 | (extra)                                                                     | `bypass` (20 ms lag): the input stops feeding the room and the dry passes. `trails` 1 lets the tail ring on (and singing keeps singing); 0 mutes the wet too |
 | (extra)                                                                     | fx mod sends `send_a`/`send_b` exactly as shallows: `~sendA`/`~sendB` read once in `alloc`, an owned silent `sinkBus` if nil |
@@ -169,6 +169,13 @@ householder, longevity, shallows, wilco, pollen and terrarium.
    The fix is a floor on the offset (3 ms·width) plus a shared-path damp that closes only near the edge:
    the reverb below DECAY 0.7 is unchanged. `check_renders.py` asserts tiny unmodulated rooms sing with a
    centroid under 1.6 kHz (they read about 700 Hz).
+6. **Checked against a pedal demo** (2026-12-31, <https://www.youtube.com/watch?v=tv5TbGTJ_dI>; clean guitar at
+   1:33, knobs visible). At 5:03 (size 11:00, ratio 2:00, tone 11:00, decay 3:30) its caption says it
+   self-oscillates; ours died away. In stereo most rooms didn't sing even at DECAY 1, because the cross-feed
+   between rooms of different lengths cancels part of the loop. Hence the steeper g past 0.8 and the cross-feed
+   fade; raising g alone wasn't enough. Judge singing in stereo, not only in mono. The pedal's hiss sat roughly
+   40 dB under the playing (amp included), ours at NOISE 1 about 70: hence the wider NOISE range. The demo couldn't
+   calibrate SIZE, RATIO or tail lengths: the guitar's sustain hides them.
 
 ## Testing
 
@@ -187,9 +194,9 @@ The Lua stages (core export, script harness, fx v1 and rack harnesses) run once 
 3. `frame.lua` + `raster.py` render previews (`play`, `hero`, `room`, `ratio_cw`, `ratio_ccw`, `tiny`,
    `tile`, `cork`, `dry_room`, `bounce`, `sing`, `toggles`, `bypass`). The README picture (`householder.png`) is a screenshot the user took on the device: don't overwrite it with `hero`.
 4. Engine: compiles with a stub `CroneEngine`, then NRT-renders `render.scd` (a noise burst at 0.1 s into
-   both inputs, then a pulsed 440 Hz tone into the left only from 4 s; optional bypass at 7 s) 13 times.
+   both inputs, then a pulsed 440 Hz tone into the left only from 4 s; optional bypass at 7 s) 17 times.
    `check_renders.py` asserts: DECAY 0 is one reflection; the tail grows with DECAY and SIZE; DECAY 1 sings
-   on its own with a peak under 1.0; tiny unmodulated rooms (1.5 and 4 ms) sing a note (centroid < 1.6 kHz); the TONE extremes don't sing at 0.6; stereo blooms a left-only tone
+   on its own with a peak under 1.0; tiny unmodulated rooms (1.5 and 4 ms) sing a note (centroid < 1.6 kHz); small stereo rooms sing at 0.85; NOISE 1 is loud hiss; the TONE extremes don't sing at 0.6; stereo blooms a left-only tone
    into the right; mono is identical on both sides; mono > stereo is wide (corr < 0.8) and centred; bypass
    with trails off is exactly the dry.
 5. fx mod (`FX_CHECKOUT`, default `../fx`, with remote `upstream` = sixolet/fx): `mod_harness.lua` plus

@@ -86,8 +86,10 @@ Engine_Householder : CroneEngine {
 		var feeds = dry.collect(stage) * (1 - bypass);
 
 		// DECAY: gain of the four VCAs, as a curve. The loop's common mode gain is 2g, so g = 0.5 is
-		// the edge, placed at 0.8 on the knob ("2-3 o'clock"); the rest of the knob sings
-		var g = IEnvGen.kr(Env([0, 0.2, 0.4, 0.45, 0.48, 0.5, 0.65], [0.25, 0.25, 0.15, 0.1, 0.05, 0.2]),
+		// the edge, placed at 0.8 on the knob ("2-3 o'clock"); the rest of the knob sings. It rises
+		// fast just past the edge: small rooms with spread lines or a TONE off noon lose more per
+		// turn, and at 0.85 (3:30) the pedal sings there too
+		var g = IEnvGen.kr(Env([0, 0.2, 0.4, 0.45, 0.48, 0.5, 0.575, 0.65], [0.25, 0.25, 0.15, 0.1, 0.05, 0.05, 0.15]),
 			decay.lag(0.1).clip(0, 1));
 		// TONE: a tilt around 500 Hz, flat at noon; each end cuts the far side by up to 4.5 dB. It
 		// sits in the loop, so it shapes the decay per band; it never boosts, since any gain above
@@ -116,7 +118,9 @@ Engine_Householder : CroneEngine {
 		// the loop: LocalIn holds the six line outputs of the previous block; each line's delay is
 		// shortened by one block so the loop time is the line's own length
 		var fb = LocalIn.ar(6);
-		var cross = 0.25 * (1 - mono);
+		// the cross-feed fades out as the room starts to sing (0.8 to 0.85): the two rooms' lengths
+		// differ, so sharing cancels part of the loop, and most stereo rooms never sang at all
+		var cross = 0.25 * (1 - mono) * IEnvGen.kr(Env([1, 1, 0, 0], [0.8, 0.05, 0.15]), decay.lag(0.1).clip(0, 1));
 		// near the singing edge the shared path darkens (a driven BBD loses its top): the singing
 		// settles on a low harmonic, a note, instead of screeching on whichever high one wins.
 		// Below 0.7 it's out of the way (16 kHz), so the reverb itself is unchanged
@@ -124,7 +128,9 @@ Engine_Householder : CroneEngine {
 		var dampC = exp(-2pi * damp * SampleDur.ir);
 		var sharedA = OnePole.ar(tilt.(fb[0..2].sum), dampC), sharedB = OnePole.ar(tilt.(fb[3..5].sum), dampC);
 		var shared = [(sharedA * (1 - cross)) + (sharedB * cross), (sharedB * (1 - cross)) + (sharedA * cross)];
-		var hiss = noise.lag(0.1).clip(0, 1).squared * 0.004;
+		// NOISE: squared up to the default (0.2), then steeper, to +25 dB at the top: the pedal's hiss
+		var nz = noise.lag(0.1).clip(0, 1);
+		var hiss = nz.squared * 0.004 * (1 + (((nz - 0.2).max(0) * 1.25).squared * 17));
 		var ys = 6.collect { arg i;
 			var side = (i / 3).floor;
 			var dtA = Lag.ar(K2A.ar(dts[i] * (1 + (mods[i] * depthAmt))), 0.01);

@@ -87,6 +87,8 @@ YAML
     "mono decay 0.6 field 0" "mw decay 0.6 field 2"
     "byp decay 0.6 trails 0 bypassAt7 1" "dry mix 0"
     "tiny decay 1 depth 0 size 0.0015" "tiny4 decay 1 depth 0 size 0.004"
+    "sing85 decay 0.85 size 0.0095 ratio 0.7 tone 0.4" "sing85b decay 0.85 size 0.0024"
+    "n20 noise 0.2" "n100 noise 1"
   )
   for run in "${runs[@]}"; do
     set -- $run; name=$1; shift

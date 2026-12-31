@@ -54,6 +54,13 @@ def centroid(n, t0, t1):
 for n in ('tiny', 'tiny4'):
     c, r = centroid(n, 7.5, 10), rms(n, 7.5, 10).min()
     check(f"{n} room at decay 1 sings a note: rms {r:.2f}, centroid {c:.0f} Hz < 1600", r > 0.05 and c < 1600)
+# the pedal sings at 3:30 (0.85) in a small room with spread lines; ours must too, in stereo, as a note.
+# before 4 s nothing plays after the burst, so what's left is the room itself
+for n in ('sing85', 'sing85b'):
+    c, r = centroid(n, 3, 3.9), rms(n, 3, 3.9).min()
+    check(f"{n}: a small stereo room sings at decay 0.85: rms {r:.3f}, centroid {c:.0f} Hz < 1600", r > 0.05 and c < 1600)
+n20, n100 = [20 * np.log10(rms(n, 3, 3.9).mean() + 1e-9) for n in ('n20', 'n100')]
+check(f"NOISE at the top is loud hiss: {n100:.0f} dB vs {n20:.0f} dB at the default", 45 < n100 - n20 < 65 and n100 < -35)
 c = corr('d50', 4.2, 7)
 check(f"stereo: a left-only tone blooms into the right (R/L rms {rms('d50', 4.2, 7).round(3)})",
       rms('d50', 4.2, 7)[1] > 0.1 * rms('d50', 4.2, 7)[0])
